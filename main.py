@@ -13,6 +13,28 @@ from graphviz_dot_handler import Graphviz_handler
 
 
 def main(host, port, user, password, db_name, schema_name, engine=None, direction='1', output_path=None):
+    """
+    Retrieves database schema information and generates visual diagrams representing the database structure.
+    
+    This method connects to a PostgreSQL database, extracts its schema details (tables, columns, relationships), 
+    and then utilizes different rendering engines to produce diagrams in formats like PlantUML, Graphviz DOT, DBML, or ERAlchemy. 
+    These diagrams help understand and document the database design.
+    
+    Args:
+        host (str): The hostname or IP address of the PostgreSQL server.
+        port (int): The port number of the PostgreSQL server.
+        user (str): The username for connecting to the PostgreSQL database.
+        password (str): The password for connecting to the PostgreSQL database.
+        db_name (str): The name of the PostgreSQL database.
+        schema_name (str): The name of the schema within the database.
+        engine (str, optional): The diagram generation engine to use (e.g., 'plantuml', 'dot-r', 'dbml-r', 'eralchemy'). 
+                                If None, diagrams are generated using multiple engines. Defaults to None.
+        direction (str, optional): The direction for PlantUML and DBML rendering ('1' or other values). Defaults to '1'.
+        output_path (str, optional): The path where the generated diagram files will be saved. Defaults to None.
+    
+    Returns:
+        None: The method generates diagram files as a side effect.
+    """
     try:
         answer = \
             PostgreSQL_handler(host, port, user, password, db_name, schema_name).start_handler()

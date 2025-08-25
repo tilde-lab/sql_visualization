@@ -15,9 +15,35 @@ from saver import Saver
 class PlantUMLBilder():
     """
     The class performs data processing about db. Builds a chart based on this data.
-    Its main task is to describe the code (diagram structure) in the DSL language.
+        Its main task is to describe the code (diagram structure) in the DSL language.
     """
+
     def __init__(self, db_name, output_path):
+        """
+        Initializes a new instance of the PlantUMLBilder class.
+        
+        Args:
+            db_name (str): The name of the database to visualize.
+            output_path (str): The directory where the output image will be saved.
+        
+        Initializes object properties required for building and saving a PlantUML diagram 
+        representing the database schema. This includes setting up paths, names, and an instance 
+        of the `Saver` class to handle image storage.
+        
+        Attributes:
+            construction_stage (dict): A dictionary used during the construction of the PlantUML code.
+            date_today (str): The current date formatted as YYYY-MM-DD, used in the output filename.
+            path_to_plantuml (str):  The path to the PlantUML JAR file. Defaults to "third_party/plantuml.jar".
+            db_name (str): The name of the database being visualized.
+            keys_to_bold (list): A list of keys that will be bolded in the output diagram.
+            numeric_of_conn (dict):  A dictionary to store numeric connections between entities.
+            output_path (str): The directory where the generated image will be saved.
+            img_name (str): The filename for the output image, combining the database name and current date.
+            saver (Saver): An instance of the Saver class responsible for saving the final image.
+        
+        Returns:
+            None
+        """
         self.construction_stage = {}
         self.date_today = datetime.now().date().strftime('%Y-%m-%d')
         self.path_to_plantuml = "third_party/plantuml.jar"
@@ -35,7 +61,19 @@ class PlantUMLBilder():
 
     def calculate_number_of_links(self, communication):
         """
-        Here the number of links in each table is calculated.
+        Calculates the number of connections for each table in the database schema.
+        
+                Args:
+                    communication (dict): A dictionary representing communication between tables, 
+                                          where keys are table names and values are lists of connections to other tables.  
+                                          Each connection is represented as a dictionary with target table name as key.
+        
+                Returns:
+                    None: This method updates the `self.numeric_of_conn` attribute in-place.
+        
+                The method iterates through the communication data to determine how many times each table appears as a source or destination 
+                in relationships, effectively counting the number of links associated with each table.  This information is crucial for 
+                generating an accurate visual representation of the database schema's connections and dependencies.
         """
         for t_f in list(communication.keys()):
             self.numeric_of_conn[t_f] = len(communication[t_f])
@@ -47,6 +85,26 @@ class PlantUMLBilder():
 
     def constructor(
             self, tables: dict, communication: dict, keys_in_table:
+        """
+        Generates a PlantUML diagram representing the database schema.
+        
+        This method constructs a PlantUML code string based on provided table 
+        definitions, relationships between tables (communication), and key information. 
+        The resulting diagram visually represents the database structure, highlighting 
+        tables, columns, primary keys, and foreign key relationships.
+        
+        Args:
+            tables (dict): A dictionary where keys are table names and values are lists of column names.
+            communication (dict): A dictionary representing relationships between tables. Keys are source table names, 
+                                  and values are sets of tuples, each tuple containing the destination table name and a tuple 
+                                  representing the foreign key relationship (source_key, destination_key).
+            keys_in_table (dict): A dictionary where keys are table names and values are lists of foreign key column names.
+            primary_key (dict): A dictionary where keys are table names and values are lists of primary key column names.
+            direction_default (str):  Defines the default direction for relationships in the diagram ("2" for left to right).
+        
+        Returns:
+            str: A string containing the PlantUML code representing the database schema diagram.
+        """
             dict, primary_key: dict, direction_default: str
     ) -> str:
         """
@@ -138,8 +196,14 @@ class PlantUMLBilder():
 
     def block_allocation_by_key(self, communication: dict, tabel_from: str) -> bool:
         """
-        Affects the layout of tables.
-        Determines the location based on the number of relationships from a particular key.
+        Determines the optimal arrangement of tables based on their relationships to ensure a clear and understandable diagram.
+        
+                Args:
+                    communication (dict): A dictionary representing the relationships between tables, where keys are table names and values are lists of related tables.
+                    tabel_from (str): The name of the table currently being processed.
+        
+                Returns:
+                    bool: True if the table should be placed in the current block, False otherwise.
         """
         data_about_communication = communication[tabel_from]
         if len(data_about_communication) > 4:
@@ -159,7 +223,16 @@ class PlantUMLBilder():
 
     def together_allocation(self, communication) -> str:
         """
-        Can implement block grouping.
+        code = '\n\ntogether {'
+                for tabel in communication.keys():
+                    if self.numeric_of_conn[tabel] == 0:
+                        code += f'\nclass {tabel}'
+                if code != '':
+                    for tabel in communication.keys():
+                        if self.numeric_of_conn[tabel] == max(self.numeric_of_conn.values()):
+                            code += f'\nclass {tabel}\n'
+                    code += '}\n'
+                    return code
         """
         code = '\n\ntogether {'
         for tabel in communication.keys():
@@ -174,9 +247,17 @@ class PlantUMLBilder():
 
     def block_allocation(self, tabel_from: str, tabel_to) -> bool:
         """
-        Func decides on the order in which related blocks are placed.
-        Determines the location based on the number of relationships from specific table.
-        return: bool.
+        Determines the optimal placement order for related database blocks based on their connection density and construction stage.
+        
+        This method analyzes the relationships between two tables (`tabel_from` and `tabel_to`) to decide whether a link should be drawn from left to right or right to left in the diagram, 
+        considering the number of connections each table has and how many times they've been encountered during diagram construction. This ensures clarity and readability by preventing overlapping links.
+        
+        Args:
+            tabel_from (str): The name of the source table.
+            tabel_to (str): The name of the destination table.
+        
+        Returns:
+            bool: True if the link should be drawn from left to right, False otherwise.
         """
         # Add stage of implemented link for tracking in next.
         if tabel_from not in self.construction_stage or tabel_to not in self.construction_stage:
@@ -216,10 +297,16 @@ class PlantUMLBilder():
 
     def link_color_selection(self, communication) -> dict:
         """
-        Func selects the color for the link between two tables.
-        Each key has its own color.
-        At a certain scale, the colors of links can be repeated.
-        :return: dict ((tabel, key): color).
+        Selects colors for links representing relationships between tables in a database schema.
+        
+                The method assigns unique colors to each link based on available colors, ensuring visual distinction 
+                while managing color reuse when the number of links exceeds the available color palette.  It maintains 
+                consistency by assigning the same color to both ends of a relationship.
+        
+                :param communication: A dictionary representing connections between tables, where keys are 'from' table names and values are dictionaries containing 'to' table information with associated keys.
+                :type communication: dict
+                :return: A dictionary mapping (table, key) pairs to their assigned colors.
+                :rtype: dict ((str, str): str)
         """
         colors = {}
         for tabel_from in communication:
@@ -241,9 +328,16 @@ class PlantUMLBilder():
 
     def save_uml_code(self, uml_code: str, tables_structor) -> None:
         """
-        Func save uml-code in txt format.
-        scale: image quality index.
-        Optimal scale: 2 (if more than 10 tables in db) or 3 (if less than 10 tables in db).
+        Save the generated UML code to a text file, adjusting the diagram scale based on the database complexity.
+        
+                Args:
+                    uml_code (str): The PlantUML code representing the database schema.
+                    tables_structor (dict): A dictionary containing information about the tables in the database.  Used to determine the appropriate scaling factor for the UML diagram.
+        
+                Returns:
+                    None: This method does not return a value; it saves the UML code to a file.
+        
+                The scale of the generated diagram is adjusted based on the number of tables in the database schema.  A smaller scale is used for more complex databases (more tables) to ensure readability, while larger scales are suitable for simpler schemas. This ensures that the diagrams remain clear and informative regardless of the size of the database.
         """
         if len(list(tables_structor.keys())) < 11:
             scale = 3
@@ -257,8 +351,16 @@ class PlantUMLBilder():
 
     def build_diagram(self):
         """
-        Func is performing the construction of a diagram using PlantUML.
-        The diagram is saved with png format in 'diagram_folder'.
+        Constructs a diagram representing the database schema and saves it as a PNG image.
+        
+        Args:
+            self: An instance of the PlantUMLBilder class, containing necessary attributes 
+                  like path to PlantUML executable (`path_to_plantuml`), 
+                  database name (`db_name`), current date (`date_today`), 
+                  and an optional saver object (`saver`).
+        
+        Returns:
+            None. The method saves the diagram as a PNG file in the 'diagram_folder'.
         """
         if not os.path.exists('diagram_folder'):
             os.makedirs('diagram_folder')
@@ -271,7 +373,13 @@ class PlantUMLBilder():
 
     def delete_uml_code_file(self):
         """
-        Func is delete file with uml-code.
+        Deletes the PlantUML code file generated for the current database schema.
+        
+        Args:
+            self:  An instance of the PlantUMLBilder class.
+        
+        Returns:
+            None
         """
         os.remove(f'./{self.db_name}__{self.date_today}.txt')
 
@@ -280,7 +388,21 @@ class PlantUMLBilder():
             keys_in_table: dict, primary_keys: dict, direction_default: str
     ):
         """
-        Start building a diagram based on data about the database.
+        Start building a diagram based on database schema information.
+        
+                Args:
+                    tables_structure (dict): A dictionary containing details about each table in the database.
+                    foreign_keys_for_diagram_builder (dict):  A dictionary representing foreign key relationships for diagram creation.
+                    keys_in_table (dict): A dictionary detailing keys within each table.
+                    primary_keys (dict): A dictionary specifying primary keys for each table.
+                    direction_default (str): The default direction for relationship arrows in the diagram.
+        
+                Returns:
+                    None
+        
+                This method initiates the diagram generation process by constructing the UML code, 
+                saving it to a file, building the visual diagram from the code, and then cleaning up 
+                the temporary UML code file. This ensures a clear representation of database relationships.
         """
         uml_code = self.constructor(
             tables_structure, foreign_keys_for_diagram_builder, keys_in_table, primary_keys, direction_default

@@ -11,9 +11,33 @@ from saver import Saver
 class Graphviz_handler():
     """
     The class performs the construction of the diagram by Graphviz.
-    It builds DOT-code with which contains the markup for the diagram.
+        It builds DOT-code with which contains the markup for the diagram.
     """
+
     def __init__(self, db_name: str, output_path: str):
+        """
+        Initializes a new instance of the class.
+        
+        Args:
+            db_name (str): The name of the database.
+            output_path (str): The path to save output files.
+        
+        This constructor sets up the necessary components for visualizing a database schema. 
+        It stores the database name and current date for tracking, initializes dictionaries to hold data during schema analysis, 
+        and configures an image saver object to store the generated diagram.  
+        
+        Initializes the following object properties:
+            name_db: Stores the database name.
+            date_today: Stores the current date in YYYY-MM-DD format.
+            construction_stage: A dictionary to store construction stage information.
+            numeric_of_conn: A dictionary to store numeric connection information.
+            output_path: Stores the output path for saving files.
+            img_name:  The name of the image file, formatted as 'db_name_date.png'.
+            saver: An instance of the Saver class used for saving outputs, initialized with the output path and image name.
+        
+        Returns:
+            None
+        """
         self.name_db = db_name
         self.date_today = datetime.now().date().strftime('%Y-%m-%d')
         self.construction_stage = {}
@@ -27,7 +51,18 @@ class Graphviz_handler():
             primary_keys: dict
     ) -> str:
         """
-        This is where the DOT-code is assembled.
+        Constructs the DOT-code representation of the database schema.
+        
+                Args:
+                    tables_structure (dict): A dictionary containing information about the tables in the schema.
+                    foreign_keys_for_diagram_builder (dict): A dictionary representing foreign key relationships between tables.
+                    primary_keys (dict): A dictionary mapping table names to their primary keys.
+        
+                Returns:
+                    str: The generated DOT-code string representing the database schema diagram.
+        
+                The method builds a visual representation of the database structure by defining nodes for each table and edges for foreign key relationships. 
+                This allows for a clear depiction of how tables connect and relate to one another within the database.
         """
         self.calculate_number_of_links(foreign_keys_for_diagram_builder)
         dot_code = 'digraph G { \n' \
@@ -41,7 +76,15 @@ class Graphviz_handler():
 
     def dot_links(self, foreign_keys_for_diagram_builder: dict) -> str:
         """
-        This is where links between tables are established.
+        Generates the DOT code for representing links between tables based on foreign key relationships.
+        
+                Args:
+                    foreign_keys_for_diagram_builder (dict): A dictionary where keys are table names and values are lists of connection information to other tables. 
+                                                             Each connection info is a dict with target table as key and tuple of (from_key, to_key) as value.
+        
+                Returns:
+                    str: A string containing the DOT code representing the links between tables.  The direction of the link is determined by the `block_allocation` method 
+                         to improve diagram readability by minimizing crossing lines.
         """
         links_code = 'rankdir=LR;\n'
         for table_from in foreign_keys_for_diagram_builder.keys():
@@ -60,7 +103,14 @@ class Graphviz_handler():
 
     def dot_tables(self, tables_structure: dict, primary_keys: dict) -> str:
         """
-        This is where markup for tables is created.
+        Generates Graphviz DOT code representing database tables and their columns.
+        
+                Args:
+                    tables_structure (dict): A dictionary where keys are table names and values are lists of column names for each table.
+                    primary_keys (dict): A dictionary where keys are table names and values are lists of primary key column names for each table.
+        
+                Returns:
+                    str: A string containing the Graphviz DOT code for representing the tables and columns.  The generated code defines nodes for each table, with labels displaying the table name and its columns. Primary key columns are displayed in bold text within the node.
         """
         code_for_all_tabels = ""
         for table in tables_structure.keys():
@@ -82,6 +132,20 @@ class Graphviz_handler():
         return code_for_all_tabels
 
     def linear_position_distribution(self, tables_structure: dict) -> str:
+        """
+        Calculates a string representing the linear position distribution for tables in a graph.
+        
+        This method generates code to arrange table nodes into rows within the graph, 
+        improving readability by organizing related tables together. The number of tables per row is dynamically adjusted based on the total number of tables.
+        
+        Args:
+            self:  The instance of the class.
+            tables_structure (dict): A dictionary representing the structure of tables. 
+                              Keys are table names.
+        
+        Returns:
+            str: A string containing the generated Graphviz code for linear position distribution, defining ranks for each row of tables.
+        """
         if len(tables_structure.keys()) < 10:
             coef = 3
         elif 16 >= len(tables_structure.keys()) >= 10:
@@ -103,8 +167,14 @@ class Graphviz_handler():
 
     def block_allocation(self, table_from: str, tabel_to) -> bool:
         """
-        Func decides on the order in which related blocks are placed.
-        return: bool.
+        Determines the optimal placement order for related database table blocks in a visualization.
+        
+        Args:
+            table_from (str): The name of the source table.
+            tabel_to (str): The name of the destination table.
+        
+        Returns:
+            bool: True if the connection should be drawn from left to right, False otherwise.  The return value indicates the preferred direction for visualizing the relationship between tables based on their connectivity and current placement stage.
         """
         if table_from not in self.construction_stage or tabel_to not in self.construction_stage:
             if table_from not in self.construction_stage and tabel_to not in self.construction_stage:
@@ -131,14 +201,28 @@ class Graphviz_handler():
 
     def save_dot(self, dot_code: str):
         """
-        This is where the markup is saved in DOT-format.
+        Saves the provided DOT-formatted graph description to a file named "demo.dot".
+        
+                Args:
+                    dot_code (str): A string containing the DOT code representing the graph.
+        
+                Returns:
+                    None
         """
         with open(r"demo.dot", "w") as f:
             f.write(dot_code)
 
     def diagram_bilder(self):
         """
-        Diagram in progress by Graphviz.
+        Generates a visual diagram of the database schema.
+        
+                Args:
+                    None
+        
+                Returns:
+                    None
+        
+                The method creates a directory 'diagram_folder' if it doesn't exist, then uses Graphviz's `dot` command to convert a '.dot' file (representing the database schema) into a PNG image. The generated image is saved in the 'diagram_folder' with a filename based on the database name and current date.  If an output path is specified, it triggers a save operation; otherwise, it simply confirms successful diagram generation. This process facilitates understanding and documenting the database structure through a graphical representation.
         """
         if not os.path.exists('diagram_folder'):
             os.makedirs('diagram_folder')
@@ -163,11 +247,32 @@ class Graphviz_handler():
                 print("Successfully launched 'dot-renderer'.")
 
     def delete_dot(self):
+        """
+        Deletes the 'demo.dot' file.
+        
+        Removes the 'demo.dot' file, which stores a Graphviz DOT representation of the database schema. 
+        This is useful for cleaning up temporary files after visualization or generation processes.
+        
+        Args:
+            self:  The instance of the Graphviz_handler class.
+        
+        Returns:
+            None
+        """
         os.remove(r'demo.dot')
 
     def calculate_number_of_links(self, communication):
         """
-        Here the number of links in each table is calculated.
+        Calculates the number of connections for each table in the database schema.
+        
+                Args:
+                    communication (dict): A dictionary representing communication between tables, 
+                                          where keys are table names and values are lists of connections to other tables.  
+                                          Each connection is represented as a dictionary with target table name as key.
+        
+                Returns:
+                    None: This method updates the `self.numeric_of_conn` attribute in-place.
+                          `self.numeric_of_conn` stores the number of incoming and outgoing connections for each table.
         """
         for t_f in list(communication.keys()):
             self.numeric_of_conn[t_f] = len(communication[t_f])
@@ -182,7 +287,15 @@ class Graphviz_handler():
             primary_keys
     ):
         """
-        Calls functions for rendering the diagram.
+        Generates a database diagram from the provided schema information.
+        
+                Args:
+                    tables_structure (dict): A dictionary containing the structure of each table in the database.
+                    foreign_keys_for_diagram_builder (dict): A dictionary representing foreign key relationships between tables.
+                    primary_keys (list): A list of primary keys for each table.
+        
+                Returns:
+                    None: This method does not return a value; it generates and saves the diagram as a side effect.
         """
         dot_code = self.dot_constructor(
             tables_structure, foreign_keys_for_diagram_builder, primary_keys

@@ -10,9 +10,39 @@ from saver import Saver
 class PostgreSQL_handler():
     """
     The class gets the necessary information about the database.
-    It stores information about tabel names, tabel structures, foreign keys and relationships.
+        It stores information about tabel names, tabel structures, foreign keys and relationships.
     """
+
     def __init__(self, host, port, user, password, db_name, schema_name):
+        """
+        Initializes a new instance of the class.
+        
+        Establishes a connection to a PostgreSQL database and initializes attributes 
+        to store schema metadata, enabling subsequent analysis and visualization.
+        
+        Args:
+            host (str): The hostname or IP address of the PostgreSQL server.
+            port (int): The port number on which the PostgreSQL server is listening.
+            user (str): The username for connecting to the database.
+            password (str): The password for connecting to the database.
+            db_name (str): The name of the database to connect to.
+            schema_name (str): The name of the schema within the database.
+        
+        Returns:
+            None
+        
+        Initializes the following class fields:
+            self.conn: The pg8000 connection object, used for interacting with the database.
+            self.connection: Alias for self.conn, representing the database connection.
+            self.schema: The name of the schema being analyzed.
+            self.tables: A list to store the names of tables in the schema.
+            self.tables_structure: A dictionary to store table structures (column details).
+            self.foreign_keys: A dictionary to store foreign key information.
+            self.primary_keys: A dictionary to store primary key information.
+            self.keys_in_table: A dictionary to store keys associated with each table.
+            self.number_of_keys: A dictionary to store the number of keys in each table.
+            self.column_types: A dictionary to store column types for each table.
+        """
         try:
             self.conn = self.connection = pg8000.connect(
                 database=db_name, user=user, password=password, host=host, port=port
@@ -32,7 +62,15 @@ class PostgreSQL_handler():
 
     def check_schema_names(self):
         """
-        Checks if the schema exists in db.
+        Checks for the existence of a specified schema within the database.
+        
+                Args:
+                    self:  An instance of the PostgreSQL_handler class, containing the database connection.
+        
+                Returns:
+                    bool: True if the schema exists in the database, False otherwise. 
+        
+                The method retrieves all non-system schemas from the `information_schema.schemata` table and checks if the desired schema name is present within that list. This ensures that operations are performed on a valid and accessible schema.
         """
         try:
             cursor = self.conn.cursor()
@@ -52,7 +90,15 @@ class PostgreSQL_handler():
 
     def get_tabel_names(self) -> bool:
         """
-        Func gets informathion about tabel names in db.
+        Retrieves a list of table names from the database schema.
+        
+        Args:
+            self: An instance of the PostgreSQL_handler class, 
+                  containing the database connection and schema information.
+        
+        Returns:
+            bool: True if table names were successfully retrieved and stored, 
+                  False otherwise (e.g., no tables found in the specified schema).
         """
 
         cursor = self.conn.cursor()
@@ -71,7 +117,15 @@ class PostgreSQL_handler():
 
     def get_info_about_tables(self) -> bool:
         """
-        Func gets informathion about tabel structures (columns).
+        Retrieves column information for each table in the database.
+        
+                Args:
+                    self: An instance of the PostgreSQL_handler class, 
+                          containing a database connection and a list of tables.
+        
+                Returns:
+                    bool: True if column data was successfully retrieved for at least one table, 
+                          False otherwise.  Prints messages to the console indicating success or failure.
         """
         cursor = self.conn.cursor()
         for table in self.tables:
@@ -88,8 +142,18 @@ class PostgreSQL_handler():
 
     def get_info_about_foreign_keys(self):
         """
-        Func gets information about restrictions on the tables.
-        Information about foreign keys and relationships saved in self.connection.
+        Retrieves information about foreign key constraints within the database schema.
+        
+        This method queries the PostgreSQL system catalogs to identify all foreign key relationships, 
+        including the referencing and referenced tables and columns. This data is crucial for 
+        understanding how tables relate to each other and ensuring data integrity.
+        
+        Args:
+            self:  An instance of the PostgreSQL_handler class with an established database connection (self.conn).
+        
+        Returns:
+            None. The foreign key information is stored in the `self.connection` attribute as a list of tuples, 
+                   where each tuple represents a foreign key constraint. Prints success or no-key messages to console.
         """
         cursor = self.conn.cursor()
 
@@ -128,6 +192,23 @@ class PostgreSQL_handler():
         cursor.close()
 
     def get_info_about_primary_keys(self):
+        """
+        Retrieves primary key information for each table in the schema.
+        
+        This method examines each table within the defined schema to identify its primary key columns. 
+        It queries the PostgreSQL database system tables to locate these keys and stores them for later use, 
+        such as generating a visual representation of the database structure.
+        
+        Args:
+            self: The instance of the `PostgreSQL_handler` class.
+        
+        Attributes:
+            self.primary_keys (dict): A dictionary where keys are table names and values are lists of 
+                primary key column names for that table.  Populated with primary key information during execution.
+        
+        Returns:
+            None
+        """
         cursor = self.conn.cursor()
         for tabel in self.tables:
             # a.attname - name of columns, pg_index - system table;
@@ -150,9 +231,16 @@ class PostgreSQL_handler():
 
     def data_preparation(self):
         """
-        This is where information about relationships between tables is processed.
-        Finally name of the table and the name of the table associated with it, as well as the keys,
-        are saved in self.foreign_keys.
+        Processes relationships between tables to build a comprehensive understanding of the database schema. 
+        It identifies foreign key connections and stores them in `self.foreign_keys`, associating each table with its related tables and corresponding keys.
+        Additionally, it tracks all unique keys present within each table in `self.keys_in_table` and counts the number of keys per table storing results in `self.number_of_keys`.
+        
+        Args:
+            self (PostgreSQL_handler):  An instance of the PostgreSQL_handler class.
+        
+        Returns:
+            None: This method modifies internal attributes (`self.foreign_keys`, `self.keys_in_table`, and `self.number_of_keys`) 
+                  but does not return any value directly.
         """
         for table in self.tables:
             connection_from_tabel = []
@@ -183,7 +271,15 @@ class PostgreSQL_handler():
 
     def get_column_types(self):
         """
-        Func gets info about type of column in tables.
+        Retrieves the data types of columns for each table in the database.
+        
+        Args:
+            self:  An instance of the PostgreSQL_handler class, 
+                   containing a database connection (`conn`) and a list of tables (`tables`).
+        
+        Returns:
+            None. The column types are stored as a dictionary within the `self.column_types` attribute.
+                    The structure is {table_name: {column_name: data_type}}.
         """
         cursor = self.conn.cursor()
         for tabel in self.tables:
@@ -203,9 +299,24 @@ class PostgreSQL_handler():
 
     def start_handler(self) -> Dict:
         """
-        Func starts processing data from the database.
-        It calls functions step by step to get data about table names, their structure, and foreign keys.
-        return: dicts with structure of db and relationships by foreign keys.
+        Starts the process of extracting and organizing database schema information.
+        
+                This method orchestrates a series of steps to gather details about tables, columns, data types, 
+                primary keys, and foreign key relationships within the connected PostgreSQL database.  
+                It ensures that schema names are valid before proceeding with data retrieval and preparation.
+        
+                Args:
+                    None
+        
+                Returns:
+                    A tuple containing dictionaries representing:
+                        - tables_structure (Dict): Structure of each table in the database.
+                        - foreign_keys (Dict): Relationships between tables based on foreign keys.
+                        - keys_in_table (Dict): Keys present in each table.
+                        - number_of_keys (Dict): Number of keys for each table, sorted in descending order.
+                        - primary_keys (Dict): Primary key information for each table.
+                        - column_types (Dict): Data types of columns in each table.
+                    Returns False if schema check fails or no tables are found.
         """
         if self.check_schema_names():
             answer = self.get_tabel_names()
@@ -231,10 +342,29 @@ class PostgreSQL_handler():
 class ERAlchemyHandler():
     """
     Class performs building diagram by 'ERAlchemy'.
-    It accesses an existing table by path and builds a diagram.
-    Unlike other methods, it does not need to provide ready-made data.
+        It accesses an existing table by path and builds a diagram.
+        Unlike other methods, it does not need to provide ready-made data.
     """
+
     def __init__(self, db_name: str, user_name: str, password: str, host: str, output_path: str):
+        """
+        Initializes a new instance of the ERAlchemyHandler class.
+        
+        Args:
+            db_name (str): The name of the database to connect to.
+            user_name (str): The username for authenticating with the database.
+            password (str): The password for authenticating with the database.
+            host (str): The host address or URL of the database server.
+            output_path (str): The directory where generated images will be saved.
+        
+        Initializes class attributes to store connection details, 
+        the current date, and prepares an image saver instance for 
+        storing visualizations of the database schema.  The image name is 
+        constructed using the database name and current date to ensure unique filenames.
+        
+        Returns:
+            None
+        """
         self.name_db = db_name
         self.user_name = user_name
         self.password = password
@@ -245,6 +375,19 @@ class ERAlchemyHandler():
         self.saver = Saver(self.output_path, self.img_name)
 
     def start_handler(self):
+        """
+        Generates an entity-relationship diagram for a PostgreSQL database.
+        
+        This method establishes a connection to the specified PostgreSQL database, 
+        renders its schema as an ER diagram, and saves the diagram as a PNG image. 
+        It ensures the necessary directory exists before saving and provides feedback on success or failure.
+        
+        Args:
+            self (ERAlchemyHandler): The instance of the class containing database connection details.
+        
+        Returns:
+            None
+        """
         if not os.path.exists('diagram_folder'):
             os.makedirs('diagram_folder')
 
